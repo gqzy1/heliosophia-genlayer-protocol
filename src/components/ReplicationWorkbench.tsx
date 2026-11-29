@@ -64,6 +64,7 @@ export const ReplicationWorkbench: React.FC<Props> = ({
     errorMessage: null,
     updatedAtIso: null,
   });
+  const [reading, setReading] = useState(false);
   const [statusDetail, setStatusDetail] = useState<string>('');
 
   const isPending = ['SIGNING_AND_SUBMITTING', 'PENDING_PROPOSING', 'COMMITTING_EQUIVALENCE', 'FINALIZED'].includes(txLifecycle.phase);
@@ -73,7 +74,7 @@ export const ReplicationWorkbench: React.FC<Props> = ({
   // simulation preview and must never feed these fields.
   const readbackRecord = (() => {
     try {
-      return parseReadback(txLifecycle.readbackDataJson);
+      return txLifecycle.phase === 'READBACK_VERIFIED' ? parseReadback(txLifecycle.readbackDataJson) : null;
     } catch {
       return null;
     }
@@ -98,8 +99,11 @@ export const ReplicationWorkbench: React.FC<Props> = ({
     );
     // Only the readback JSON itself triggers a report, not the callback identity.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [txLifecycle.readbackDataJson]);
-  const readbackMode = readbackForThisDiscovery ? modeFromVerdict(readbackForThisDiscovery.last_verdict) : null;
+  }, [txLifecycle.readbackDataJson, txLifecycle.phase]);
+  const isBaseline = readbackForThisDiscovery?.last_verdict === 'BASELINE_INDEXED';
+  const readbackMode = readbackForThisDiscovery && !isBaseline
+    ? modeFromVerdict(readbackForThisDiscovery.last_verdict)
+    : null;
   const readbackEciBps = readbackForThisDiscovery ? readbackForThisDiscovery.epistemic_confidence_bps : null;
   // Cumulative amounts released so far, as read back. Not "released by this
   // verdict": a PARTIAL verdict unlocks nothing (see unlockedBpsByThisVerdict).
@@ -125,7 +129,7 @@ export const ReplicationWorkbench: React.FC<Props> = ({
    * Executes real on-chain `submit_replication_proof` via `genlayer-js` `writeContract`,
    * polls `waitForTransactionReceipt` until `FINALIZED`, and reads back `get_discovery` via `readContract`.
    */
-  const handleExecuteOnChainReplication = async (mode: 'REPLICATED' | 'REFUTED') => {
+  const handleExecuteOnChainReplication = async () => {
     soundInstrument.playApertureClick();
 
 
@@ -156,10 +160,7 @@ export const ReplicationWorkbench: React.FC<Props> = ({
         discoveryId: discovery.id,
         replicationLab: discovery.replicationLabEn,
         telemetryUrl: telemetryUrl.trim(),
-        labNotes:
-          mode === 'REPLICATED'
-            ? `Empirical metric ${discovery.replicatedMetricValue} ${discovery.baselineMetricUnit} verified within tolerance.`
-            : `Empirical metric ${discovery.refutedMetricValue} ${discovery.baselineMetricUnit} breached tolerance bounds.`,
+        labNotes: 'Evaluate the reported measurements against the registered clause.',
         onPhaseChange: (phase: OnChainLifecyclePhase, detail?: string, hash?: string) => {
           if (detail) setStatusDetail(detail);
           setTxLifecycle((prev) => ({
@@ -171,7 +172,8 @@ export const ReplicationWorkbench: React.FC<Props> = ({
         },
       });
 
-      const record = JSON.parse(result.readbackJson);
+      const record = parseReadback(result.readbackJson);
+      if (!record) throw new Error('Missing finalized replication record.');
       onRunAudit(modeFromVerdict(record.last_verdict));
       soundInstrument.playEpistemicSeal();
       setTxLifecycle({
@@ -201,12 +203,16 @@ export const ReplicationWorkbench: React.FC<Props> = ({
   const handleManualReadback = async () => {
     soundInstrument.playApertureClick();
     const targetAddr = boundContractAddress?.trim() || '';
+    setReading(true);
     try {
       setStatusDetail(`Calling client.readContract('get_discovery', ['${discovery.id}'])...`);
       const jsonStr = await readDiscoveryFromStudionet(targetAddr, discovery.id);
       setTxLifecycle((prev) => ({
         ...prev,
         phase: 'READBACK_VERIFIED',
+        functionName: null,
+        txHash: null,
+        receiptStatus: null,
         discoveryId: discovery.id,
         readbackDataJson: jsonStr,
         errorMessage: null,
@@ -222,6 +228,8 @@ export const ReplicationWorkbench: React.FC<Props> = ({
         errorMessage: errMsg,
         updatedAtIso: new Date().toISOString(),
       }));
+    } finally {
+      setReading(false);
     }
   };
 
@@ -242,9 +250,6 @@ export const ReplicationWorkbench: React.FC<Props> = ({
         },
         boundContractAddress: boundContractAddress || null,
         connectedSigner: wallet.address,
-        title: discovery.titleEn,
-        preprintUrl: discovery.preprintUrl,
-        replicationTelemetryUrl: discovery.replicationTelemetryUrl,
       });
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : 'Dossier export requires a FINALIZED readback.';
@@ -496,20 +501,19 @@ export const ReplicationWorkbench: React.FC<Props> = ({
         ? 'PARTIAL_CONVERGENCE: required measurements are missing, so the claim can neither be confirmed nor refuted.'
         : 'PARTIAL_CONVERGENCE：缺少必需测量，既不能确认也不能证伪。';
     }
-    if (readbackMode === 'REFUTED') {
-      return l === 'en'
-        ? `Observed ${discovery.refutedMetricValue} ${discovery.baselineMetricUnit} breached falsifiability ceiling!`
-        : `实测值 ${discovery.refutedMetricValue} ${discovery.baselineMetricUnit} 突破可证伪红线，触发证伪罚没！`;
+    if (isBaseline) {
+      return l === 'en' ? 'Baseline indexed. Awaiting replication evidence.' : '基线已登记，等待复现证据。';
     }
-    return l === 'en'
-      ? `Observed ${discovery.replicatedMetricValue} ${discovery.baselineMetricUnit} verified within tolerance.`
-      : `实测值 ${discovery.replicatedMetricValue} ${discovery.baselineMetricUnit} 严格处于容差区间内，5 节点达成一致。`;
+    return readbackForThisDiscovery.last_audit_conclusion ?? readbackForThisDiscovery.last_verdict;
   };
   const step05Desc = (l: 'en' | 'zh'): string => {
     if (!readbackForThisDiscovery || readbackEciBps === null) {
       return l === 'en'
         ? 'ECI and royalty allocation are unconfirmed until the FINALIZED get_discovery readback.'
         : 'ECI 与版税分配在 FINALIZED get_discovery 读回之前均为未确认。';
+    }
+    if (isBaseline) {
+      return l === 'en' ? 'Baseline indexed. No allocation unlocked.' : '基线已登记，未解锁分配。';
     }
     if (readbackMode === 'PARTIAL') {
       return l === 'en'
@@ -518,8 +522,8 @@ export const ReplicationWorkbench: React.FC<Props> = ({
     }
     if (readbackMode === 'REFUTED') {
       return l === 'en'
-        ? `ECI read back at ${(readbackEciBps / 100).toFixed(2)}%. This verdict unlocks nothing; the royalty pool is locked against an irreproducible claim.`
-        : `ECI 读回为 ${(readbackEciBps / 100).toFixed(2)}%。本次裁决不解锁任何分配，版税池冻结并标记不可复现警告。`;
+        ? `ECI read back at ${(readbackEciBps / 100).toFixed(2)}%. This verdict unlocks no new accounting allocation.`
+        : `ECI 读回为 ${(readbackEciBps / 100).toFixed(2)}%。本次裁决不解锁任何新增账面分配。`;
     }
     return l === 'en'
       ? `ECI read back at ${(readbackEciBps / 100).toFixed(2)}%. Cumulative released ${authorPayout.toLocaleString()} USDC to Author & ${replicatorPayout.toLocaleString()} USDC to Replicator.`
@@ -532,8 +536,8 @@ export const ReplicationWorkbench: React.FC<Props> = ({
       code: 'STEP 01 // gl.get_webpage(preprint_url)',
       titleEn: 'Preprint & Prior-Art Web Retrieval',
       titleZh: '预印本与先验文献实时网页抓取',
-      descEn: `Fetches ${discovery.preprintUrl} and commits SHA-256 (${discovery.preprintSha256.slice(0, 14)}...).`,
-      descZh: `抓取 ${discovery.preprintUrl} 并计算内容 SHA-256 摘要（${discovery.preprintSha256.slice(0, 14)}...）。`,
+      descEn: readbackForThisDiscovery ? `Finalized preprint SHA-256: ${readbackForThisDiscovery.preprint_sha256}` : 'Preprint digest unconfirmed until finalized readback.',
+      descZh: readbackForThisDiscovery ? `最终读回的预印本 SHA-256：${readbackForThisDiscovery.preprint_sha256}` : '预印本摘要等待最终读回。',
     },
     {
       idx: 2,
@@ -548,14 +552,14 @@ export const ReplicationWorkbench: React.FC<Props> = ({
       code: 'STEP 03 // gl.get_webpage(telemetry_url)',
       titleEn: 'Independent Lab Replication Telemetry Ingestion',
       titleZh: '独立实验室复现遥测数据流接入',
-      descEn: `Ingests signed benchmark JSON from ${discovery.replicationLabEn}.`,
-      descZh: `从 ${discovery.replicationLabZh} 读取签名实测基准 JSON 载荷。`,
+      descEn: `Fetches the submitted telemetry URL for the reported measurements.`,
+      descZh: `从提交的遥测 URL 读取报告的测量值。`,
     },
     {
       idx: 4,
       code: 'STEP 04 // gl.eq_principle.prompt_comparative',
-      titleEn: '5-Validator Optimistic Democracy Equivalence Audit',
-      titleZh: '5 验证节点乐观民主比较式等价裁决',
+      titleEn: 'Validator Consensus Audit',
+      titleZh: '验证节点共识裁决',
       descEn: step04Desc('en'),
       descZh: step04Desc('zh'),
     },
@@ -607,6 +611,7 @@ export const ReplicationWorkbench: React.FC<Props> = ({
               </span>
             )}
             <button
+              disabled={isPending || reading}
               onClick={handleManualReadback}
               className="px-3 py-1.5 border border-hairline dark:border-nocturneRule bg-alabaster dark:bg-nocturneBg"
             >
@@ -680,22 +685,13 @@ export const ReplicationWorkbench: React.FC<Props> = ({
 
         <div className="flex flex-wrap items-center gap-2.5">
           <button
-            disabled={isPending}
-            onClick={() => handleExecuteOnChainReplication('REPLICATED')}
+            disabled={isPending || reading}
+            onClick={handleExecuteOnChainReplication}
             className="px-4 py-2.5 bg-vermilion text-alabaster font-mono text-xs uppercase tracking-wider hover:opacity-90 transition font-semibold"
           >
             {lang === 'en'
               ? '⛓ Submit Replication Proof On-Chain (writeContract)'
               : '⛓ 提交复现证明上链 (writeContract → FINALIZED)'}
-          </button>
-          <button
-            disabled={isPending}
-            onClick={() => handleExecuteOnChainReplication('REFUTED')}
-            className="px-4 py-2.5 border border-carbon dark:border-alabaster text-carbon dark:text-alabaster font-mono text-xs uppercase tracking-wider hover:bg-carbon hover:text-alabaster dark:hover:bg-alabaster dark:hover:text-carbon transition"
-          >
-            {lang === 'en'
-              ? '⚡ Submit Refutation Proof On-Chain (Slash ECI)'
-              : '⚡ 提交实证证伪上链 (罚没 ECI)'}
           </button>
           <button
             disabled={!readbackForThisDiscovery}
@@ -939,7 +935,7 @@ export const ReplicationWorkbench: React.FC<Props> = ({
             />
           </div>
           <button
-            disabled={isPending}
+            disabled={isPending || reading}
             type="submit"
             className="px-5 py-2.5 bg-carbon dark:bg-alabaster text-alabaster dark:text-carbon font-mono text-xs uppercase tracking-wider hover:opacity-90 transition font-semibold"
           >

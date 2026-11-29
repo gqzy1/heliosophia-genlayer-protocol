@@ -6,6 +6,7 @@ interface Props {
   discovery: ScientificDiscovery;
   selectedValidator: EpistemicValidator;
   onSelectValidator: (v: EpistemicValidator) => void;
+  finalizedEciBps: number | null;
   auditStage: number; // 0..5
   auditMode: 'REPLICATED' | 'PARTIAL' | 'REFUTED';
   reducedMotion: boolean;
@@ -17,6 +18,7 @@ export const EpistemicCartographyCanvas: React.FC<Props> = ({
   discovery,
   selectedValidator,
   onSelectValidator,
+  finalizedEciBps,
   auditStage,
   auditMode,
   reducedMotion,
@@ -193,20 +195,9 @@ export const EpistemicCartographyCanvas: React.FC<Props> = ({
         16,
         h - 14
       );
-      // Simulation preview only. PARTIAL leaves the ECI unchanged, so it
-      // shows the initial ECI, never the refuted one. Before any simulation
-      // stage has run, no ECI is shown at all: cold start must not display
-      // a number that did not come from a readback.
-      const eciCurrent =
-        auditStage >= 4
-          ? auditMode === 'REPLICATED'
-            ? discovery.verifiedEciBps
-            : auditMode === 'PARTIAL'
-            ? discovery.initialEciBps
-            : discovery.refutedEciBps
-          : null;
+      const eciLabel = finalizedEciBps === null ? '—' : `${(finalizedEciBps / 100).toFixed(2)}%`;
       ctx.fillStyle = inkMain;
-      ctx.fillText(`ECI: ${eciCurrent === null ? '— 未读回' : `${(eciCurrent / 100).toFixed(2)}%`}`, w - 115, 22);
+      ctx.fillText(`ECI: ${eciLabel}`, w - 115, 22);
 
       ctx.restore();
       if (!reducedMotion) {
@@ -218,7 +209,7 @@ export const EpistemicCartographyCanvas: React.FC<Props> = ({
     return () => {
       if (frameRef.current) cancelAnimationFrame(frameRef.current);
     };
-  }, [discovery, selectedValidator, auditStage, auditMode, reducedMotion, darkMode, lang]);
+  }, [discovery, selectedValidator, finalizedEciBps, auditStage, auditMode, reducedMotion, darkMode, lang]);
 
   const handleCanvasClick = (e: React.MouseEvent<HTMLCanvasElement>) => {
     const canvas = canvasRef.current;

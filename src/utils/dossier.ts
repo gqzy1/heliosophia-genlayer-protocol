@@ -14,14 +14,15 @@
  */
 
 export type ReadbackVerdict =
+  | 'BASELINE_INDEXED'
   | 'REPLICATED_WITHIN_TOLERANCE'
   | 'PARTIAL_CONVERGENCE'
   | 'REPLICATION_REFUTED';
 
 export interface ReadbackRecord {
   id: string;
-  title?: string;
-  preprint_url?: string;
+  title: string;
+  preprint_url: string;
   preprint_sha256: string;
   novelty_tier?: string;
   epistemic_confidence_bps: number;
@@ -37,6 +38,7 @@ export interface ReadbackRecord {
 }
 
 const VERDICTS: ReadonlySet<string> = new Set([
+  'BASELINE_INDEXED',
   'REPLICATED_WITHIN_TOLERANCE',
   'PARTIAL_CONVERGENCE',
   'REPLICATION_REFUTED',
@@ -63,7 +65,12 @@ export function parseReadback(readbackJson: string | null | undefined): Readback
   if (typeof record.last_verdict !== 'string' || !VERDICTS.has(record.last_verdict)) {
     throw new Error(`Readback has an unknown verdict: ${String(record.last_verdict)}.`);
   }
-  if (typeof record.author_royalty_released !== 'number' || typeof record.replicator_royalty_released !== 'number') {
+  if (typeof record.title !== 'string' || typeof record.preprint_url !== 'string' ||
+      typeof record.status !== 'string' || !Number.isSafeInteger(record.replication_count) ||
+      !Number.isSafeInteger(record.royalty_pool_usdc) || !Number.isSafeInteger(record.replicator_share_bps)) {
+    throw new Error('Readback has incomplete discovery metadata.');
+  }
+  if (!Number.isSafeInteger(record.author_royalty_released) || !Number.isSafeInteger(record.replicator_royalty_released)) {
     throw new Error('Readback has no royalty release values.');
   }
   return record as ReadbackRecord;
@@ -97,9 +104,6 @@ export interface DossierInput {
   network: { name: string; chainId: number; rpcEndpoint: string };
   boundContractAddress: string | null;
   connectedSigner: string | null;
-  title: string;
-  preprintUrl: string;
-  replicationTelemetryUrl: string;
 }
 
 export interface Dossier {
@@ -133,7 +137,7 @@ export interface Dossier {
   preprintUrl: string;
   /** From readback only. */
   preprintSha256: string;
-  replicationTelemetryUrl: string;
+  replicationTelemetryUrl: null;
   /** From readback only; null when no replication has been read back. */
   replicationTelemetrySha256: string | null;
   equivalenceModes: {
@@ -192,10 +196,10 @@ export function buildDossierFromReadback(input: DossierInput): Dossier {
       ? 'FINALIZED transaction in this session'
       : 'FINALIZED get_discovery readback (no transaction in this session)',
     discoveryFolio: record.id,
-    title: input.title,
-    preprintUrl: input.preprintUrl,
+    title: record.title,
+    preprintUrl: record.preprint_url,
     preprintSha256: record.preprint_sha256,
-    replicationTelemetryUrl: input.replicationTelemetryUrl,
+    replicationTelemetryUrl: null,
     replicationTelemetrySha256: record.last_telemetry_sha256 ?? null,
     equivalenceModes: {
       registration: 'gl.eq_principle.prompt_non_comparative',

@@ -4,14 +4,9 @@ on:
   push:
     branches: ["main"]
   workflow_dispatch:
-    inputs:
-      verify_onchain:
-        description: "Deploy or resume the zero-cost Stable Studionet verification"
-        type: boolean
-        default: false
 
 permissions:
-  contents: write
+  contents: read
   pages: write
   id-token: write
 
@@ -42,6 +37,9 @@ jobs:
       - name: Install locked dependencies
         run: npm ci --no-audit --no-fund
 
+      - name: Test finalized dossier and registration
+        run: npm run test:dossier
+
       - name: Test Studio receipt selection
         run: node --test scripts/test_studionet_receipt.mjs
 
@@ -50,31 +48,6 @@ jobs:
 
       - name: Verify protected frontend integrity
         run: node scripts/verify_frontend_integrity.mjs
-
-      - name: Deploy and verify Stable Studionet 61999
-        if: github.event_name == 'workflow_dispatch' && inputs.verify_onchain
-        run: npm run deploy:studionet
-
-      - name: Preserve transaction progress and verified configuration
-        if: always() && github.event_name == 'workflow_dispatch' && inputs.verify_onchain
-        run: |
-          git config user.name 'github-actions[bot]'
-          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          for file in onchain-progress.json onchain-deployment-proof.json src/config/deployment.json; do
-            if [ -f "$file" ]; then git add "$file"; fi
-          done
-          if ! git diff --cached --quiet; then
-            git commit -m "Record Stable Studionet transaction evidence"
-            git push origin HEAD:main
-          fi
-
-      - name: Archive transaction evidence
-        if: always() && github.event_name == 'workflow_dispatch' && inputs.verify_onchain
-        uses: actions/upload-artifact@v4
-        with:
-          name: studionet-transaction-evidence
-          path: onchain-*.json
-          if-no-files-found: ignore
 
       - name: Build complete frontend
         run: npm run build

@@ -54,8 +54,21 @@ try {
     ...overrides,
   });
 
+  const { baselineState } = JSON.parse(fs.readFileSync(path.join(repo, 'onchain-deployment-proof.json'), 'utf8'));
+  const registration = buildDossierFromReadback({
+    ...base, readbackJson: JSON.stringify(baselineState),
+  });
+  assert.equal(registration.verdict, 'BASELINE_INDEXED');
+  assert.equal(registration.status, 'OPEN_FOR_REPLICATION');
+  assert.equal(registration.success, false);
+  assert.equal(registration.royaltyUnlockBpsByThisVerdict, 0);
+  assert.equal(registration.replicationTelemetryUrl, null);
+  assert.equal(registration.replicationTelemetrySha256, null);
+
   // Success: every dossier field equals the readback field.
   const success = buildDossierFromReadback({ ...base, readbackJson: readback({}) });
+  assert.equal(success.replicationTelemetryUrl, null);
+  assert.equal(success.preprintUrl, base.preprintUrl);
   assert.equal(success.verdict, 'REPLICATED_WITHIN_TOLERANCE');
   assert.equal(success.status, 'REPLICATED_VERIFIED');
   assert.equal(success.success, true);

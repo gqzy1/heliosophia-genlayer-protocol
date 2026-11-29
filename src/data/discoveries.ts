@@ -283,3 +283,20 @@ export const SCIENTIFIC_DISCOVERIES: ScientificDiscovery[] = [
       'Lean-4 内核检出第 3 轮折叠挑战存在磨削攻击漏洞，补丁后耗时退化至 3,190 ms，原复杂度声称被证伪。',
   },
 ];
+
+const reviewFixture = SCIENTIFIC_DISCOVERIES[0];
+const reviewThreshold = {
+  targetMetricClauseEn: 'Across all five reported seeds, backbone RMSD must be <= 0.50 Angstrom and compute reduction >= 38 percent on the synthetic target.',
+  targetMetricClauseZh: '合成样本的五次运行均须满足主链 RMSD 不超过 0.50 埃且计算量降低至少 38%。',
+  baselineMetricValue: 0.5,
+  baselineMetricUnit: 'Å RMSD',
+  tolerancePlusMinus: 0,
+};
+SCIENTIFIC_DISCOVERIES.push(
+  { ...reviewFixture, id: 'HLS-2026-1104-PARTIAL', folioNumber: 'FOLIO // PARTIAL',
+    titleEn: 'Synthetic fixture: incomplete replication evidence', titleZh: '合成样本：复现证据不完整' },
+  { ...reviewFixture, ...reviewThreshold, id: 'HLS-REVIEW-BASELINE-1130', folioNumber: 'FOLIO // BASELINE',
+    titleEn: 'Synthetic fixture: registration baseline', titleZh: '合成样本：登记基线' },
+  { ...reviewFixture, ...reviewThreshold, id: 'HLS-REVIEW-REFUTED-1130', folioNumber: 'FOLIO // REFUTED',
+    titleEn: 'Synthetic fixture: reported measurements exceed limit', titleZh: '合成样本：报告测量超过限值' },
+);

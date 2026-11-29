@@ -16,7 +16,7 @@ The v2 workbench signs real transactions using an EIP-1193 wallet on chain 61999
 
 To try the complete flow, connect a signer, register a new discovery using the default explicitly synthetic source and metric clause, then submit its replication telemetry using the public telemetry URL field. Readback JSON and transaction hashes appear in the lifecycle panel and dossier export. Existing editorial samples illustrate the visual model; they are not automatically registered on-chain. A matching evidence digest cannot be replayed on the same discovery.
 
-SDK signer keys stay in this browser's local storage. Use this convenience signer only for the free Studionet; do not import or fund a valuable wallet. Injected-wallet transactions require the wallet's own signature approval. Displayed royalty amounts are accounting units, not USDC transfers. The live readback panel is authoritative; the animated instrument is a presentation of the selected scenario. Every displayed and exported verdict, ECI, digest, telemetry hash and allocation value comes from the FINALIZED `get_discovery` readback. Before a readback, the interface shows unconfirmed placeholders and the dossier export is disabled. `PARTIAL_CONVERGENCE` is shown as its own outcome: the ECI is unchanged and it unlocks nothing. A real on-chain PARTIAL case is recorded in [docs/evidence/partial-case.json](docs/evidence/partial-case.json).
+SDK signer keys stay in this browser's local storage. Use this signer only on Stable Studionet. Writes use zero application value and require test GEN for the network's consensus fee. Fund the test address through the Stable Studionet faucet before a write; reads and exports require no wallet. Injected-wallet transactions require the wallet's own signature approval. Displayed royalty amounts are accounting units, not USDC transfers. The live readback panel is authoritative; the animated instrument is a presentation of the selected scenario. Every displayed and exported verdict, ECI, digest, telemetry hash and allocation value comes from the FINALIZED `get_discovery` readback. Before a readback, the interface shows unconfirmed placeholders and the dossier export is disabled. `PARTIAL_CONVERGENCE` is shown as its own outcome: the ECI is unchanged and it unlocks nothing. A real on-chain PARTIAL case is recorded in [docs/evidence/partial-case.json](docs/evidence/partial-case.json).
 
 ## Contract
 
@@ -48,7 +48,7 @@ npm run partial-case -- --evidence-ref <public-commit-sha>
 
 ## Deployment
 
-Network: **61999**. RPC: **https://studio.genlayer.com/api**. Only zero-cost Stable Studio transactions are permitted by the deployment script.
+Network: **61999**. RPC: **https://studio.genlayer.com/api**. The historical deployment script documents the original gasless verification. For the currently deployed contract use the read-only verifier below.
 
 ```bash
 HELIOSOPHIA_EVIDENCE_REF=<public-commit-sha> npm run deploy:studionet
@@ -58,7 +58,7 @@ The script checks the chain and gas price, compiles the source through Studio, d
 
 The public files in [public/evidence](public/evidence) are explicitly **synthetic acceptance fixtures**. The blockchain transactions and validator execution are real; the sample measurements are not a real scientific experiment or institutional endorsement.
 
-The GitHub Actions workflow runs tests and the unchanged production build, then publishes `dist/` to GitHub Pages. Its manual `verify_onchain` option runs or resumes the same deployment script and commits the resulting public evidence.
+The GitHub Actions workflow runs the contract, dossier and wallet lifecycle tests before building and publishing to GitHub Pages. The Pages workflow does not run chain writes.
 
 ## References
 
@@ -67,3 +67,33 @@ The GitHub Actions workflow runs tests and the unchanged production build, then 
 - [Design rationale](DESIGN_RATIONALE.md)
 - [GenLayer equivalence principle](https://docs.genlayer.com/developers/intelligent-contracts/equivalence-principle)
 - [GenVM SDK](https://sdk.genlayer.com/v0.2.9/api/genlayer.html)
+
+### Review finalized records
+
+Run `npm run verify:live` for a read-only check of the deployed source, all four
+records, and the transaction receipts. [Acceptance receipts and readbacks](docs/evidence/review-readback.json)
+include the duplicate registration rejection. [Official GenVM lint output](docs/evidence/contract-lint.json)
+covers the exact deployed source with `genvm-linter==0.11.0` and the runner
+declared in the contract header.
+
+
+Open **Cartography & Folios**, select a synthetic acceptance fixture and open its
+workbench. Click **Read get_discovery() Now**, then **Export Epistemic Dossier**.
+The live panels and export use the selected discovery's finalized state. The
+dossier leaves the telemetry URL unset because the discovery view only returns
+its SHA-256 digest. The on-chain `get_replication_log` view holds the source URL
+and the reported-measurement audit separately.
+
+| Discovery | Expected finalized verdict |
+| --- | --- |
+| `HLS-REVIEW-BASELINE-1130` | `BASELINE_INDEXED` |
+| `HLS-2026-0104` | `REPLICATED_WITHIN_TOLERANCE` |
+| `HLS-2026-1104-PARTIAL` | `PARTIAL_CONVERGENCE` |
+| `HLS-REVIEW-REFUTED-1130` | `REPLICATION_REFUTED` |
+
+These labeled synthetic examples verify the workflow against public, pinned
+benchmark inputs. For an actual submission, supply the public preprint or
+benchmark URL and a falsifiable clause, then supply independently produced
+replication telemetry. The ledger records whether the **reported** measurements
+meet that clause and updates the accounting allocation. It does not authenticate
+the lab or transfer USDC.

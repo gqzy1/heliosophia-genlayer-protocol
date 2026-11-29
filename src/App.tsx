@@ -308,7 +308,6 @@ export default function App() {
                   >
                     <div className="flex items-center justify-between font-mono text-[11px] text-graphite dark:text-stone-400">
                       <span className="text-vermilion font-semibold">{d.folioNumber}</span>
-                      <span>POOL: {d.royaltyPoolUsdc.toLocaleString()} USDC</span>
                     </div>
                     <h2 className="font-serif text-xl mt-1.5">
                       {lang === 'en' ? d.titleEn : d.titleZh}
@@ -380,6 +379,7 @@ export default function App() {
                   soundInstrument.playApertureClick();
                   setSelectedValidator(v);
                 }}
+                finalizedEciBps={readbackById[activeDiscovery.id]?.eciBps ?? null}
                 auditStage={auditStage}
                 auditMode={auditMode}
                 reducedMotion={reducedMotion}
@@ -419,6 +419,7 @@ export default function App() {
             readback and the export with it. */}
         <div style={{ display: activeTab === 'WORKBENCH' ? undefined : 'none' }}>
           <ReplicationWorkbench
+            key={boundContractAddr.toLowerCase()}
             discovery={activeDiscovery}
             auditStage={auditStage}
             auditMode={auditMode}
@@ -438,7 +439,7 @@ export default function App() {
             rpcTelemetry={rpcTelemetry}
             onRefreshRpc={(m) => probeStudionetEndpoint(m).then(setRpcTelemetry)}
             customContractAddr={boundContractAddr}
-            onChangeContractAddr={setBoundContractAddr}
+            onChangeContractAddr={(address) => { setBoundContractAddr(address); setReadbackById({}); }}
             wallet={wallet}
             onConnectMetaMask={handleConnectMetaMask}
             onConnectSdkSigner={handleConnectSdkSigner}

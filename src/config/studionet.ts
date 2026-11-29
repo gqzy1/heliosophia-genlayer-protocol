@@ -1,6 +1,7 @@
 import { createClient, createAccount, generatePrivateKey } from 'genlayer-js';
-import { transactionsStatusNumberToName } from 'genlayer-js/types';
+import { TransactionHashVariant, transactionsStatusNumberToName } from 'genlayer-js/types';
 import { studionet } from 'genlayer-js/chains';
+import { parseReadback } from '../utils/dossier';
 import deploymentData from './deployment.json';
 import { OnChainLifecyclePhase, WalletConnectionState } from '../types/heliosophia';
 
@@ -162,7 +163,7 @@ export function getStudionetClient() {
 }
 
 /**
- * Waits for a GenLayer transaction to reach FINALIZED (or ACCEPTED) consensus status.
+ * Waits for successful finalization with full validator consensus.
  */
 async function waitForConsensusFinality(
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -172,18 +173,17 @@ async function waitForConsensusFinality(
 ) {
   onPhaseChange?.('COMMITTING_EQUIVALENCE', 'Polling GenLayer Optimistic Democracy consensus...');
   const receipt = await client.waitForTransactionReceipt({
-    hash: txHash, status: 'FINALIZED', interval: 3000, retries: 240,
+    hash: txHash, waitUntil: 'finalized', fullTransaction: true, interval: 3000, retries: 240,
   });
   const status = receipt.statusName ?? (transactionsStatusNumberToName as Record<string, string>)[String(receipt.status)];
   const raw = receipt.consensus_data?.leader_receipt;
   const leaders = Array.isArray(raw) ? raw : raw ? [raw] : [];
   const leader = leaders.find((r: any) => r.mode === 'leader');
-  const votes = Object.values(receipt.consensus_data?.votes ?? {});
-  const agrees = votes.filter(v => String(v).toLowerCase() === 'agree').length;
+  const consensus = receipt.result_name ?? receipt.resultName;
   const execution = leader?.execution_result ?? receipt.txExecutionResultName;
   if (status !== 'FINALIZED' || !['SUCCESS', 'FINISHED_WITH_RETURN'].includes(execution) ||
       (leader?.result?.status !== undefined && leader.result.status !== 'return') ||
-      !votes.length || agrees <= votes.length / 2) {
+      consensus !== 'MAJORITY_AGREE' || receipt.leader_only !== false || receipt.execution_mode !== 'NORMAL') {
     throw new Error(`Transaction ${txHash} has no successful FINALIZED majority receipt.`);
   }
   onPhaseChange?.('FINALIZED', 'Successful execution FINALIZED by validator majority.');
@@ -216,7 +216,7 @@ export async function submitReplicationProofOnChain(params: {
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const client: any = getStudionetClient();
-  await verifyWriteNetwork(client);
+  const fees = await verifyWriteNetwork(client);
   onPhaseChange?.('SIGNING_AND_SUBMITTING', 'Signing & submitting submit_replication_proof transaction...');
 
   const txHash = (await client.writeContract({
@@ -225,6 +225,7 @@ export async function submitReplicationProofOnChain(params: {
     args: [discoveryId, replicationLab, telemetryUrl, labNotes],
     value: 0n,
     leaderOnly: false,
+    fees,
   })) as string;
 
   onPhaseChange?.('PENDING_PROPOSING', `Broadcasted Tx ${txHash}. Leader fetching telemetry webpage...`, txHash);
@@ -236,14 +237,15 @@ export async function submitReplicationProofOnChain(params: {
   const rawReadback = await client.readContract({
     address: contractAddress as `0x${string}`,
     functionName: 'get_discovery',
+    transactionHashVariant: TransactionHashVariant.LATEST_FINAL,
     args: [discoveryId],
   });
 
   const readbackJson =
     typeof rawReadback === 'string' ? rawReadback : JSON.stringify(rawReadback, null, 2);
 
-  const verified = JSON.parse(readbackJson);
-  if (verified.id !== discoveryId || Number(verified.replication_count) < 1) throw new Error('Replication readback does not match the submitted discovery.');
+  const verified = parseReadback(readbackJson);
+  if (verified?.id !== discoveryId || verified.last_verdict === 'BASELINE_INDEXED' || verified.replication_count < 1) throw new Error('Replication readback does not match the submitted discovery.');
   onPhaseChange?.('READBACK_VERIFIED', 'On-chain state readback (get_discovery) verified.', txHash);
 
   return {
@@ -292,7 +294,7 @@ export async function registerDiscoveryOnChain(params: {
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const client: any = getStudionetClient();
-  await verifyWriteNetwork(client);
+  const fees = await verifyWriteNetwork(client);
   onPhaseChange?.('SIGNING_AND_SUBMITTING', 'Signing & submitting register_discovery transaction...');
 
   const txHash = (await client.writeContract({
@@ -309,6 +311,7 @@ export async function registerDiscoveryOnChain(params: {
     ],
     value: 0n,
     leaderOnly: false,
+    fees,
   })) as string;
 
   onPhaseChange?.(
@@ -324,14 +327,15 @@ export async function registerDiscoveryOnChain(params: {
   const rawReadback = await client.readContract({
     address: contractAddress as `0x${string}`,
     functionName: 'get_discovery',
+    transactionHashVariant: TransactionHashVariant.LATEST_FINAL,
     args: [discoveryId],
   });
 
   const readbackJson =
     typeof rawReadback === 'string' ? rawReadback : JSON.stringify(rawReadback, null, 2);
 
-  const verified = JSON.parse(readbackJson);
-  if (verified.id !== discoveryId || verified.title !== title || verified.preprint_url !== preprintUrl) throw new Error('Registration readback does not match the submitted discovery.');
+  const verified = parseReadback(readbackJson);
+  if (verified?.id !== discoveryId || verified.title !== title || verified.preprint_url !== preprintUrl || verified.last_verdict !== 'BASELINE_INDEXED') throw new Error('Registration readback does not match the submitted discovery.');
   onPhaseChange?.('READBACK_VERIFIED', 'New discovery folio read back from Studionet.', txHash);
 
   return {
@@ -352,13 +356,16 @@ export async function readDiscoveryFromStudionet(
     throw new Error('Please mount a valid Studionet contract address (0x...) first.');
   }
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const client: any = getStudionetClient();
+  const client = createClient({ chain: studionet, endpoint: STUDIONET_CHAIN_CONFIG.rpcEndpoint });
   const result = await client.readContract({
     address: contractAddress as `0x${string}`,
     functionName: 'get_discovery',
+    transactionHashVariant: TransactionHashVariant.LATEST_FINAL,
     args: [discoveryId],
   });
-  return typeof result === 'string' ? result : JSON.stringify(result, null, 2);
+  const json = typeof result === 'string' ? result : JSON.stringify(result, null, 2);
+  if (parseReadback(json)?.id !== discoveryId) throw new Error('Finalized readback does not match the selected discovery.');
+  return json;
 }
 
 export async function readDiscoveryCountFromStudionet(contractAddress: string): Promise<number> {
@@ -370,6 +377,7 @@ export async function readDiscoveryCountFromStudionet(contractAddress: string): 
   const count = await client.readContract({
     address: contractAddress as `0x${string}`,
     functionName: 'get_discovery_count',
+    transactionHashVariant: TransactionHashVariant.LATEST_FINAL,
     args: [],
   });
   return Number(count ?? 0);
@@ -384,12 +392,13 @@ export async function deployHeliosophiaFromBrowser(
 ): Promise<{ contractAddress: string; txHash: string }> {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const client: any = getStudionetClient();
-  await verifyWriteNetwork(client);
+  const fees = await verifyWriteNetwork(client);
   onPhaseChange?.('SIGNING_AND_SUBMITTING', 'Deploying HeliosophiaLedger contract to Studionet (61999)...');
   const deployTxHash = (await client.deployContract({
     code: contractCode,
     args: [],
     leaderOnly: false,
+    fees,
   })) as string;
   onPhaseChange?.('PENDING_PROPOSING', `Deploy Tx ${deployTxHash} broadcasted...`, deployTxHash);
 
@@ -468,5 +477,14 @@ async function verifyWriteNetwork(client: any) {
   const chain = await client.request({method: 'eth_chainId', params: []});
   const gas = await client.request({method: 'eth_gasPrice', params: []});
   if (Number(BigInt(chain)) !== 61999 || BigInt(gas) !== 0n)
-    throw new Error('Writes require Stable Studionet 61999 with zero gas price.');
+    throw new Error('Writes require Stable Studionet 61999 with zero EVM gas price.');
+  const policy = await client.request({method: 'sim_getFeeConfig'});
+  if (!policy.enabled) return undefined;
+  const feeValue = BigInt(policy.defaultFees.feeValue);
+  if (feeValue <= 0n || feeValue > 10n ** 15n) throw new Error('Studionet consensus fee exceeds the write limit.');
+  const signer = activeSdkAccount?.address ?? activeInjectedAddress;
+  if (!signer) throw new Error('Connect a Studionet signer before writing.');
+  const balance = BigInt(await client.request({method: 'eth_getBalance', params: [signer, 'latest']}));
+  if (balance < feeValue) throw new Error('Fund this test wallet through the Stable Studionet faucet to cover the consensus fee.');
+  return {distribution: policy.defaultFees.distribution, feeValue};
 }

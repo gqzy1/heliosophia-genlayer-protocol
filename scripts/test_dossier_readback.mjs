@@ -95,6 +95,7 @@ try {
     }),
   });
   assert.equal(partial.verdict, 'PARTIAL_CONVERGENCE');
+  assert.equal(partial.replicationTelemetrySha256, JSON.parse(partial.onChainTransaction.readbackDataJson).last_telemetry_sha256);
   assert.equal(partial.status, 'CONTESTED_VARIANCE');
   assert.equal(partial.success, false);
   assert.equal(partial.epistemicConfidenceBps, 7600);
@@ -116,11 +117,39 @@ try {
     }),
   });
   assert.equal(refuted.verdict, 'REPLICATION_REFUTED');
+  assert.equal(refuted.status, 'REFUTED_SLASHED');
+  assert.equal(refuted.replicationTelemetrySha256, JSON.parse(refuted.onChainTransaction.readbackDataJson).last_telemetry_sha256);
+  assert.deepEqual(refuted.royaltySettlementUsdc, partial.royaltySettlementUsdc);
   assert.equal(refuted.success, false);
   assert.equal(refuted.epistemicConfidenceBps, 4100);
   assert.equal(refuted.royaltyUnlockBpsByThisVerdict, 0);
   assert.equal(modeFromVerdict('REPLICATION_REFUTED'), 'REFUTED');
   assert.equal(modeFromVerdict('REPLICATED_WITHIN_TOLERANCE'), 'REPLICATED');
+
+  const replicationCases = [success, partial, refuted];
+  for (const result of replicationCases) {
+    const record = JSON.parse(result.onChainTransaction.readbackDataJson);
+    const exportWith = changes => buildDossierFromReadback({
+      ...base, readbackJson: JSON.stringify({...record, ...changes}),
+    });
+    assert.throws(() => exportWith({last_telemetry_sha256: undefined}), /telemetry SHA-256/);
+    assert.throws(() => exportWith({last_telemetry_sha256: 'a'.repeat(63)}), /telemetry SHA-256/);
+    assert.throws(() => exportWith({status: 'OPEN_FOR_REPLICATION'}), /status does not match/);
+    assert.throws(() => exportWith({author_royalty_released: -1}), /royalty release/);
+    assert.throws(() => exportWith({replicator_royalty_released: 0.5}), /royalty release/);
+    assert.throws(() => exportWith({author_royalty_released: record.royalty_pool_usdc + 1}), /royalty release/);
+    assert.throws(() => exportWith({author_royalty_released: 1, replicator_royalty_released: 0}), /royalty split/);
+    if (result.success) {
+      assert.throws(() => exportWith({author_royalty_released: 0, replicator_royalty_released: 0}), /royalty split/);
+      assert.throws(() => exportWith({author_royalty_released: 64001, replicator_royalty_released: 15999}), /royalty split/);
+    } else {
+      const split = {author_royalty_released: 64000, replicator_royalty_released: 16000};
+      assert.throws(() => exportWith(split), /royalty split/);
+      const afterSuccess = exportWith({...split, replication_count: 2});
+      assert.deepEqual(afterSuccess.royaltySettlementUsdc, success.royaltySettlementUsdc);
+      assert.equal(afterSuccess.royaltyUnlockBpsByThisVerdict, 0);
+    }
+  }
 
   // parseReadback: no readback -> null; malformed / unknown verdict -> throws.
   assert.equal(parseReadback(null), null);
@@ -129,7 +158,7 @@ try {
   assert.throws(() => parseReadback(readback({ last_verdict: 'MAYBE' })), /unknown verdict/);
 
   assert.throws(() => parseReadback(readback({ last_telemetry_sha256: 'local-placeholder' })), /invalid telemetry SHA-256/);
-  assert.throws(() => parseReadback(readback({ epistemic_confidence_bps: 10001 })), /no epistemic confidence/);
+  assert.throws(() => parseReadback(readback({ epistemic_confidence_bps: 10001 })), /no valid epistemic confidence/);
 
   // Refusal: no readback, wrong phase, or wrong discovery -> no dossier at all.
   assert.throws(() => buildDossierFromReadback({ ...base, readbackJson: null }), /No FINALIZED readback/);

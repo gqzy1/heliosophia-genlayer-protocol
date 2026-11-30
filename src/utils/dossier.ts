@@ -32,17 +32,21 @@ export interface ReadbackRecord {
   replication_count: number;
   author_royalty_released: number;
   replicator_royalty_released: number;
-  last_verdict: ReadbackVerdict | string;
+  last_verdict: ReadbackVerdict;
   last_audit_conclusion?: string;
   last_telemetry_sha256?: string;
 }
 
-const VERDICTS: ReadonlySet<string> = new Set([
-  'BASELINE_INDEXED',
-  'REPLICATED_WITHIN_TOLERANCE',
-  'PARTIAL_CONVERGENCE',
-  'REPLICATION_REFUTED',
+const STATUS_BY_VERDICT = new Map<ReadbackVerdict, string>([
+  ['BASELINE_INDEXED', 'OPEN_FOR_REPLICATION'],
+  ['REPLICATED_WITHIN_TOLERANCE', 'REPLICATED_VERIFIED'],
+  ['PARTIAL_CONVERGENCE', 'CONTESTED_VARIANCE'],
+  ['REPLICATION_REFUTED', 'REFUTED_SLASHED'],
 ]);
+
+function isIntegerInRange(value: unknown, min: number, max = Number.MAX_SAFE_INTEGER): value is number {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value >= min && value <= max;
+}
 
 /** Parse a `get_discovery` readback JSON string. Returns null when there is no readback yet. Throws on malformed or incomplete readback. */
 export function parseReadback(readbackJson: string | null | undefined): ReadbackRecord | null {
@@ -59,23 +63,43 @@ export function parseReadback(readbackJson: string | null | undefined): Readback
   if (typeof record.preprint_sha256 !== 'string' || !/^[0-9a-f]{64}$/.test(record.preprint_sha256)) {
     throw new Error('Readback has no valid preprint SHA-256 digest.');
   }
-  if (!Number.isSafeInteger(record.epistemic_confidence_bps) || record.epistemic_confidence_bps! < 0 || record.epistemic_confidence_bps! > 10000) {
-    throw new Error('Readback has no epistemic confidence (ECI) value.');
+  if (!isIntegerInRange(record.epistemic_confidence_bps, 0, 10000)) {
+    throw new Error('Readback has no valid epistemic confidence (ECI) value.');
   }
-  if (record.last_telemetry_sha256 !== undefined && !/^[0-9a-f]{64}$/.test(record.last_telemetry_sha256)) {
-    throw new Error('Readback has an invalid telemetry SHA-256 digest.');
+  const verdict = record.last_verdict;
+  const expectedStatus = verdict && STATUS_BY_VERDICT.get(verdict);
+  if (!expectedStatus) {
+    throw new Error(`Readback has an unknown verdict: ${String(verdict)}.`);
   }
-  if (typeof record.last_verdict !== 'string' || !VERDICTS.has(record.last_verdict)) {
-    throw new Error(`Readback has an unknown verdict: ${String(record.last_verdict)}.`);
+  if (record.status !== expectedStatus) {
+    throw new Error('Readback status does not match the verdict.');
   }
+
+  const baseline = verdict === 'BASELINE_INDEXED';
+  const telemetry = record.last_telemetry_sha256;
+  if (baseline ? telemetry !== undefined : typeof telemetry !== 'string' || !/^[0-9a-f]{64}$/.test(telemetry)) {
+    throw new Error('Readback has an invalid telemetry SHA-256 digest for the verdict.');
+  }
+
+  const { replication_count: count, royalty_pool_usdc: pool, replicator_share_bps: share,
+    author_royalty_released: author, replicator_royalty_released: replicator } = record;
   if (typeof record.title !== 'string' || typeof record.preprint_url !== 'string' ||
-      typeof record.status !== 'string' || !Number.isSafeInteger(record.replication_count) ||
-      !Number.isSafeInteger(record.royalty_pool_usdc) || !Number.isSafeInteger(record.replicator_share_bps)) {
-    throw new Error('Readback has incomplete discovery metadata.');
+      !isIntegerInRange(count, baseline ? 0 : 1, baseline ? 0 : Number.MAX_SAFE_INTEGER) ||
+      !isIntegerInRange(pool, 1, 1_000_000_000_000) || !isIntegerInRange(share, 500, 5000)) {
+    throw new Error('Readback has invalid discovery metadata.');
   }
-  if (!Number.isSafeInteger(record.author_royalty_released) || !Number.isSafeInteger(record.replicator_royalty_released)) {
-    throw new Error('Readback has no royalty release values.');
+  if (!isIntegerInRange(author, 0, pool) || !isIntegerInRange(replicator, 0, pool)) {
+    throw new Error('Readback has invalid royalty release values.');
   }
+  // The deployed contract allocates the entire pool on the first success.
+  // Later partial or refuted results preserve that cumulative split.
+  const replicatorShare = Math.floor(pool * share / 10000);
+  const fullSplit = author === pool - replicatorShare && replicator === replicatorShare;
+  const noneReleased = author === 0 && replicator === 0;
+  const validSplit = verdict === 'REPLICATED_WITHIN_TOLERANCE'
+    ? fullSplit
+    : noneReleased || (count >= 2 && fullSplit);
+  if (!validSplit) throw new Error('Readback royalty split does not match the verdict and allocation history.');
   return record as ReadbackRecord;
 }
 
@@ -178,7 +202,7 @@ export function buildDossierFromReadback(input: DossierInput): Dossier {
   if (record.id !== input.discoveryId) {
     throw new Error(`Readback belongs to ${record.id}, not ${input.discoveryId}.`);
   }
-  const verdict = record.last_verdict as ReadbackVerdict;
+  const verdict = record.last_verdict;
   const fromSessionTx = Boolean(input.txHash) && input.receiptStatus === 'FINALIZED';
   return {
     protocol: 'HELIOSOPHIA // Epistemic Reproducibility & IP Royalty Ledger v2.0',

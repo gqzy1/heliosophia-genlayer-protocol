@@ -1,15 +1,15 @@
 {
-  "src/App.tsx": "e0b54e883e5831f7b7636490e87a8369be98e309282a1f1e4b892fa6f5cef852",
+  "src/App.tsx": "552823eb574b5477e6de57fc54843becb645c57f3d53d5b8a0fc2c92fabbc67f",
   "src/audio/mechanicalSound.ts": "e77878d96ef22076063f45d3530d04cb2d1fbf67e1e8d104e6f7d15d027a43d4",
   "src/components/ArchitectureAndGovernance.tsx": "773a88c09dea5dc608a25c5356e0e03d4ab21816f560267d06f8255c1d7a6240",
-  "src/components/ContractAndRpcInspector.tsx": "7174fe303f6461eca45acaea299803ac81c7bae83350f010b2ead20da87792f2",
-  "src/components/EpistemicCartographyCanvas.tsx": "1882ef8dee5d52bfdaf4d14f624c5be0ca2892d979fc6ee45e63658dad9a56cc",
-  "src/components/ReplicationWorkbench.tsx": "2d0aa0e8eed707dade9105aa290fc87ed31d8e3d5de55142e9ed2b10ade28cb9",
+  "src/components/ContractAndRpcInspector.tsx": "9d648f5ebc5c3ebe0085a3ddf7d515a16021c1fe75b2fb6b6f274c4777bd1d0c",
+  "src/components/EpistemicCartographyCanvas.tsx": "b61bac8736f5917fdbd890f603ecd7cd0a6dc6d7af3ab01bf199dc17213b98c9",
+  "src/components/ReplicationWorkbench.tsx": "516bb4c425cc5a855ef64cf0a7df015b7262748328bcf6ad70b716cab1d3e399",
   "src/config/deployment.json": "47f2193cb511a551be689a37a538bf79ef108d376af4309bc1170c16e847ecfe",
   "src/config/studionet.ts": "939a951ace618d3d760d3484cf0c865d0057ac10b0ab5331a18c788af429b063",
-  "src/data/discoveries.ts": "1235dfbbd9408b5e16dae45d0fc22bde8b31106ef5ef75ec1de6642cdd2afff8",
+  "src/data/discoveries.ts": "3bfd8317cb316f5299d2f68b10acc34f2aa2beb613df310dea8b2875bf061bdb",
   "src/index.css": "18243db3c5699c22dfffa9d3b2159af7424cfcc42ea32d6b732ffac599375bb6",
   "src/main.tsx": "14a10dee4aaa2130d9f57c136db7f16f95f524d60d77146b17776e91c2ab626c",
   "src/types/heliosophia.ts": "ce35f0f8e8bdf1f7687992c921fda5d7abc4dc8028f962c8d0fc54bc3ca8facf",
-  "src/utils/dossier.ts": "7e909967dc7c8411d39c6c51dd83be960d287b592f4554c3f62700f21712105c"
+  "src/utils/dossier.ts": "950056586f58c54e55a45ee5bfbda1172e80d3da6c053db70c5b97b163f23371"
 }

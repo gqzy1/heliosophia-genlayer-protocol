@@ -128,6 +128,9 @@ try {
   assert.throws(() => parseReadback('not json'), /not valid JSON/);
   assert.throws(() => parseReadback(readback({ last_verdict: 'MAYBE' })), /unknown verdict/);
 
+  assert.throws(() => parseReadback(readback({ last_telemetry_sha256: 'local-placeholder' })), /invalid telemetry SHA-256/);
+  assert.throws(() => parseReadback(readback({ epistemic_confidence_bps: 10001 })), /no epistemic confidence/);
+
   // Refusal: no readback, wrong phase, or wrong discovery -> no dossier at all.
   assert.throws(() => buildDossierFromReadback({ ...base, readbackJson: null }), /No FINALIZED readback/);
   assert.throws(() => buildDossierFromReadback({ ...base, readbackJson: readback({}), lifecyclePhase: 'FINALIZED' }), /No FINALIZED readback/);
@@ -148,7 +151,7 @@ try {
   const fromSession = buildDossierFromReadback({ ...base, readbackJson: readback({}) });
   assert.equal(fromSession.exportSource, 'FINALIZED transaction in this session');
 
-  console.log('dossier readback tests: PASS (success + partial + refuted + refusals)');
+  console.log('dossier readback tests: PASS (baseline + success + partial + refuted + refusals)');
 } finally {
   fs.rmSync(tmp, { recursive: true, force: true });
 }

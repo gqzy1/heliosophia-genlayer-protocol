@@ -1,3 +1,4 @@
+import { ILLUSTRATIVE_DISCOVERY_IDS } from '../data/discoveries';
 import React, { useEffect, useState } from 'react';
 import {
   OnChainLifecyclePhase,
@@ -675,13 +676,15 @@ export const ReplicationWorkbench: React.FC<Props> = ({
             {discovery.folioNumber} // {lang === 'en' ? discovery.domainEn : discovery.domainZh}
           </div>
           <h3 className="font-serif text-2xl sm:text-3xl text-carbon dark:text-alabaster mt-1">
-            {lang === 'en' ? discovery.titleEn : discovery.titleZh}
+            {readbackForThisDiscovery?.title ?? (lang === 'en' ? discovery.titleEn : discovery.titleZh)}
           </h3>
           <p className="text-xs font-mono text-graphite dark:text-stone-400 mt-1">
             {lang === 'en' ? discovery.institutionEn : discovery.institutionZh} • Lead:{' '}
             {discovery.leadAuthor}
           </p>
         </div>
+
+        <p className="text-xs font-mono">{readbackForThisDiscovery ? 'ON-CHAIN VERIFIED' : ILLUSTRATIVE_DISCOVERY_IDS.has(discovery.id) ? 'ILLUSTRATIVE DEMO · UNCONFIRMED' : 'UNCONFIRMED'}</p>
 
         <div className="flex flex-wrap items-center gap-2.5">
           <button

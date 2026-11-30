@@ -300,3 +300,5 @@ SCIENTIFIC_DISCOVERIES.push(
   { ...reviewFixture, ...reviewThreshold, id: 'HLS-REVIEW-REFUTED-1130', folioNumber: 'FOLIO // REFUTED',
     titleEn: 'Synthetic fixture: reported measurements exceed limit', titleZh: '合成样本：报告测量超过限值' },
 );
+
+export const ILLUSTRATIVE_DISCOVERY_IDS = new Set(['HLS-2026-0188', 'HLS-2026-0245']);

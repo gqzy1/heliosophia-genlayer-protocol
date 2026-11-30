@@ -59,8 +59,11 @@ export function parseReadback(readbackJson: string | null | undefined): Readback
   if (typeof record.preprint_sha256 !== 'string' || !/^[0-9a-f]{64}$/.test(record.preprint_sha256)) {
     throw new Error('Readback has no valid preprint SHA-256 digest.');
   }
-  if (typeof record.epistemic_confidence_bps !== 'number') {
+  if (!Number.isSafeInteger(record.epistemic_confidence_bps) || record.epistemic_confidence_bps! < 0 || record.epistemic_confidence_bps! > 10000) {
     throw new Error('Readback has no epistemic confidence (ECI) value.');
+  }
+  if (record.last_telemetry_sha256 !== undefined && !/^[0-9a-f]{64}$/.test(record.last_telemetry_sha256)) {
+    throw new Error('Readback has an invalid telemetry SHA-256 digest.');
   }
   if (typeof record.last_verdict !== 'string' || !VERDICTS.has(record.last_verdict)) {
     throw new Error(`Readback has an unknown verdict: ${String(record.last_verdict)}.`);

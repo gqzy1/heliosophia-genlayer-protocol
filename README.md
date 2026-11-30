@@ -2,7 +2,7 @@
 
 Scientific reproducibility and evidence-backed royalty accounting on **GenLayer Stable Studionet**.
 
-[Open the application](https://gqzy1.github.io/heliosophia-genlayer-protocol/) · [Verified on-chain evidence](onchain-deployment-proof.json) · [Browser lifecycle proof](docs/evidence/browser-lifecycle-v2.json)
+[Open the application](https://gqzy1.github.io/heliosophia-genlayer-protocol/) · [Verified on-chain evidence](onchain-deployment-proof.json) · [Finalized dossier](docs/evidence/finalized-dossier.json)
 
 Verified contract on chain 61999: `0xf0C3D7e7a4c31fda6a07ED96575f15a8Ac86f240`.
 
@@ -97,3 +97,8 @@ benchmark URL and a falsifiable clause, then supply independently produced
 replication telemetry. The ledger records whether the **reported** measurements
 meet that clause and updates the accounting allocation. It does not authenticate
 the lab or transfer USDC.
+
+
+Folio badges distinguish confirmed on-chain records, unconfirmed records and
+illustrative demos. The validator names, models and stake shown in the
+cartography are simulation data.

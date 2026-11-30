@@ -2,7 +2,7 @@
 
 ## Deterministic tests
 
-`python3 contracts/test_heliosophia_contract.py` imports the production contract and runs 14 tests using mocked GenVM I/O and storage. Coverage includes source commitment, baseline synthesis, successful and refuted evidence, partial evidence, duplicate IDs, repeated content under a different URL, bounded cumulative accounting, malformed model decisions, HTTP errors, input bounds, and view methods.
+`python3 contracts/test_heliosophia_contract.py` imports the production contract and runs 16 tests using mocked GenVM I/O and storage. Coverage includes source commitment, baseline synthesis, successful and refuted evidence, partial evidence, duplicate IDs, repeated content under a different URL, bounded cumulative accounting, malformed model decisions, HTTP errors, input bounds, and view methods.
 
 These tests do not claim to run a real GenVM or establish validator agreement. Live execution is verified separately through finalized successful receipts and contract reads.
 
@@ -10,19 +10,11 @@ These tests do not claim to run a real GenVM or establish validator agreement. L
 
 `node --test scripts/test_studionet_receipt.mjs` runs 7 receipt regression tests. Successful execution, finality, and validator majority agreement are checked separately. An idle validator cannot replace a successful leader, and a finalized transaction without quorum agreement cannot pass verification.
 
-## Frontend preservation
+## Frontend and publication
 
-`frontend-integrity.json` records the reviewed v2 frontend baseline. The uploaded source checksums are retained in `docs/evidence/frontend-v2-upload-sha256.json`. Seven frontend files are unchanged byte-for-byte from the v2 ZIP, including CSS, Canvas, sound, architecture, sample data, types and entry point. The four integration files contain targeted functional fixes and one matching telemetry URL input; the deployment configuration contains verified chain data. No visual component, theme, animation or sound engine was removed or replaced. The original `npm run build` command remains unchanged.
-
-## Live integration
-
-`npm run deploy:studionet` verifies deployment, registration, replication, readback, evidence digests, count, and accounting split on Stable Studionet 61999. Finalized transaction summaries and results are written to `onchain-deployment-proof.json`. The deployment configuration remains in local demonstration mode until the entire sequence passes.
-
-The public evidence is a controlled synthetic fixture. Its purpose is to verify real web retrieval and multi-validator contract execution, not to establish a real scientific result. Accounting amounts do not represent token transfers.
-
-## Publication
-
-The GitHub Actions workflow repeats production-source unit tests, checks frontend preservation, executes `npm run build`, and publishes the complete static output to GitHub Pages. Internal handoff files, dependencies, local environments, and private keys are excluded from publication.
+The integrity manifest tracks frontend source checksums. GitHub Actions runs the
+contract, dossier, receipt and wallet-boundary tests before publishing to Pages.
+Run `npm run verify:live` independently for finalized chain checks.
 
 ## Archived v1 Studionet record — 2026-10-30
 
@@ -46,20 +38,23 @@ The [published build](https://github.com/gqzy1/heliosophia-genlayer-protocol/act
 
 ![Published interface with verified contract binding](screenshots/heliosophia-live-1793370719313.jpg)
 
-## v2 browser integration
+## Current deployment and dossier
 
-The uploaded v2 presentation is retained. Functional corrections connect the injected provider, prevent stale signer selection, reject wrong networks and nonzero gas, require successful finalized majority execution, and verify returned discovery identity and inputs. Browser deployment uses the canonical tested contract instead of a stale embedded source. Registration is added to the local selection only after confirmed readback. Pending write buttons prevent duplicate clicks. A public telemetry URL field supports real replication inputs. The original illustrative instrument remains labelled separately from authoritative live JSON.
+The production contract is `0xf0C3D7e7a4c31fda6a07ED96575f15a8Ac86f240`.
+The [deployment proof](../onchain-deployment-proof.json),
+[historical browser transactions](evidence/browser-lifecycle-v2.json),
+[partial case](evidence/partial-case.json) and [review cases](evidence/review-readback.json)
+retain their original observations. Recorded discovery counts are historical.
 
-Eight browser-boundary regression tests cover provider routing, rejected switches, wrong chain, read-only access, ACCEPTED rejection, failed execution, readback mismatch and successful lifecycle. These mocks complement the real chain evidence; they do not prove wallet extension signing.
+The previous browser dossier was withdrawn because its outer digests and
+ECI disagreed with its embedded readback. The [replacement](evidence/finalized-dossier.json)
+is generated by the application dossier builder from the same discovery's
+finalized RPC readback. Its telemetry URL, signer and session transaction
+fields are null. The registration and replication hashes are recorded separately
+in the browser transaction proof. The live verifier checks the receipts, state,
+fixture byte hashes and the full replacement dossier.
 
-New v2 deployment: `0xf0C3D7e7a4c31fda6a07ED96575f15a8Ac86f240`. All deployment, registration and replication receipts are finalized successfully with majority agreement; see the current root proof. Previous verified v1 evidence is archived separately.
-
-## Verified browser lifecycle
-
-The browser UI connected a generated SDK signer, registered `HLS-1793641677192-5aa1fa64`, waited for successful FINALIZED majority execution and verified its baseline readback. The same UI then submitted the public synthetic replication telemetry and verified FINALIZED execution and readback: `REPLICATED_VERIFIED`, 9550 ECI basis points, replication count 1, and 48000 / 12000 accounting units. An independent read from the published GitHub Pages inspector returned the same state; the ledger contained two discoveries.
-
-[Browser transaction proof](evidence/browser-lifecycle-v2.json) · [Exported application dossier](evidence/browser-dossier-v2.json) · [Published workflow](https://github.com/gqzy1/heliosophia-genlayer-protocol/actions/runs/41494795824)
-
-This real write-path test used the SDK signer from the managed preview. The identical published build was checked for independent live readback. MetaMask's extension signing was not manually exercised; its provider and network routing are covered by regression tests. All acceptance measurements are synthetic, and royalty figures are ledger accounting only.
-
-![Browser writes finalized and read back](screenshots/heliosophia-v2-browser-finalized.jpg)
+Dossier and wallet-boundary regression tests cover registration, the three
+replication verdicts, export before readback, and failed finality or execution.
+The historical write-path test used the browser SDK signer. Extension provider
+routing is covered by mocks; extension signing was not manually verified.

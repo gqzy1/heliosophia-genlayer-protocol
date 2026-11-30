@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import {
   EPISTEMIC_VALIDATOR_COMMITTEE,
+  ILLUSTRATIVE_DISCOVERY_IDS,
   SCIENTIFIC_DISCOVERIES,
 } from './data/discoveries';
 import {
@@ -46,9 +47,12 @@ export default function App() {
         : { ...prev, [r.id]: { eciBps: r.eciBps, verdict: r.verdict, status: r.status } }
     );
   };
+  const folioProvenance = (id: string) => readbackById[id]
+    ? 'ON-CHAIN VERIFIED'
+    : ILLUSTRATIVE_DISCOVERY_IDS.has(id) ? 'ILLUSTRATIVE DEMO' : 'UNCONFIRMED';
   const folioEciLabel = (id: string): string => {
     const rb = readbackById[id];
-    return rb ? `ECI: ${(rb.eciBps / 100).toFixed(2)}% · 已读回` : 'ECI: 未读回';
+    return rb ? `ECI: ${(rb.eciBps / 100).toFixed(2)}%` : 'ECI: Unconfirmed';
   };
   const [auditMode, setAuditMode] = useState<'REPLICATED' | 'PARTIAL' | 'REFUTED'>('REPLICATED');
   const [lang, setLang] = useState<'en' | 'zh'>('en');
@@ -308,6 +312,7 @@ export default function App() {
                   >
                     <div className="flex items-center justify-between font-mono text-[11px] text-graphite dark:text-stone-400">
                       <span className="text-vermilion font-semibold">{d.folioNumber}</span>
+                      <span>{folioProvenance(d.id)}</span>
                     </div>
                     <h2 className="font-serif text-xl mt-1.5">
                       {lang === 'en' ? d.titleEn : d.titleZh}
@@ -333,7 +338,7 @@ export default function App() {
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <span className="font-mono text-xs uppercase tracking-widest text-vermilion">
-                    INSTRUMENT // MULTI-LLM EQUIVALENCE ASTROLABE
+                    ILLUSTRATIVE DEMO // MULTI-LLM EQUIVALENCE ASTROLABE
                   </span>
                   <h3 className="font-serif text-2xl">
                     {lang === 'en'
@@ -391,8 +396,9 @@ export default function App() {
               <div className="p-5 border border-hairline dark:border-nocturneRule bg-linen/60 dark:bg-nocturneSurface grid grid-cols-1 sm:grid-cols-12 gap-4 items-center">
                 <div className="sm:col-span-8">
                   <div className="font-mono text-[11px] text-vermilion uppercase">
-                    SELECTED VALIDATOR // {selectedValidator.id} ({selectedValidator.epistemicRole})
+                    DEMO VALIDATOR // {selectedValidator.id} ({selectedValidator.epistemicRole})
                   </div>
+                  <p className="text-xs mt-1">Illustrative validator, model and stake. No live validator identities or balances are shown here.</p>
                   <div className="font-serif text-2xl mt-0.5">
                     {selectedValidator.designation} — {selectedValidator.modelArchitecture}
                   </div>
@@ -403,7 +409,7 @@ export default function App() {
                   </p>
                 </div>
                 <div className="sm:col-span-4 sm:text-right font-mono">
-                  <div className="text-xs text-graphite dark:text-stone-400">BONDED STAKE</div>
+                  <div className="text-xs text-graphite dark:text-stone-400">SIMULATED STAKE</div>
                   <div className="text-xl font-semibold tabular-nums">
                     {selectedValidator.stakeGen.toLocaleString()} GEN
                   </div>

@@ -177,7 +177,7 @@ export const EpistemicCartographyCanvas: React.FC<Props> = ({
         const labelOffset = vx >= cx ? 13 : -92;
         ctx.fillText(`${val.designation}`, vx + labelOffset, vy - 3);
         ctx.fillStyle = inkMuted;
-        ctx.fillText(`${(val.stakeGen / 1000).toFixed(1)}k GEN`, vx + labelOffset, vy + 9);
+        ctx.fillText(`${(val.stakeGen / 1000).toFixed(1)}k demo GEN`, vx + labelOffset, vy + 9);
       });
 
       // 4. Central Discovery Nucleus Reticle
@@ -189,15 +189,15 @@ export const EpistemicCartographyCanvas: React.FC<Props> = ({
       // Corner Cartographic Telemetry Stamp
       ctx.font = '500 10px "JetBrains Mono", monospace';
       ctx.fillStyle = inkMuted;
-      ctx.fillText(`FIG. 01 // EPISTEMIC PHASE-SPACE (${discovery.id})`, 16, 22);
+      ctx.fillText(`DEMO // EPISTEMIC PHASE-SPACE (${discovery.id})`, 16, 22);
       ctx.fillText(
         `TARGET: ${discovery.baselineMetricValue} ${discovery.baselineMetricUnit} (±${discovery.tolerancePlusMinus})`,
         16,
         h - 14
       );
-      const eciLabel = finalizedEciBps === null ? '—' : `${(finalizedEciBps / 100).toFixed(2)}%`;
+      const eciLabel = finalizedEciBps === null ? 'Unconfirmed' : `${(finalizedEciBps / 100).toFixed(2)}%`;
       ctx.fillStyle = inkMain;
-      ctx.fillText(`ECI: ${eciLabel}`, w - 115, 22);
+      ctx.fillText(`ECI: ${eciLabel}`, w - 140, 38);
 
       ctx.restore();
       if (!reducedMotion) {
